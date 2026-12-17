@@ -2,6 +2,104 @@
 window.ChartsManager = (function () {
   const instances = {};
 
+  const responsiveDataLabelsPlugin = {
+    id: 'responsiveDataLabels',
+    afterDatasetsDraw(chart, args, pluginOptions) {
+      if (!pluginOptions || pluginOptions.display === false) return;
+      const { ctx, chartArea, data } = chart;
+      if (!chartArea) return;
+
+      const formatter = pluginOptions.formatter || (v => String(v));
+      const chartType = chart.config.type;
+      const isHorizontal = chart.options && chart.options.indexAxis === 'y';
+
+      ctx.save();
+      ctx.textBaseline = 'middle';
+
+      if (chartType === 'doughnut' || chartType === 'pie') {
+        const meta = chart.getDatasetMeta(0);
+        const values = data.datasets[0].data || [];
+        const total = values.reduce((s, v) => s + (Number(v) || 0), 0);
+        if (total <= 0) {
+          ctx.restore();
+          return;
+        }
+        const fontSize = chartArea.width < 260 ? 10 : 11;
+        ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+
+        meta.data.forEach((arc, i) => {
+          const val = Number(values[i]) || 0;
+          const pct = (val / total) * 100;
+          if (pct < 5) return;
+          const pos = arc.tooltipPosition();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`${pct.toFixed(0)}%`, pos.x, pos.y);
+        });
+        ctx.restore();
+        return;
+      }
+
+      const datasetCount = data.datasets.length;
+      for (let dIdx = 0; dIdx < datasetCount; dIdx++) {
+        const meta = chart.getDatasetMeta(dIdx);
+        if (!meta || meta.hidden) continue;
+        const values = data.datasets[dIdx].data || [];
+        const n = meta.data.length;
+        if (n === 0) continue;
+
+        if (isHorizontal) {
+          const slotH = chartArea.height / n;
+          if (slotH < 14) continue;
+          const fontSize = Math.max(9, Math.min(11, Math.round(slotH * 0.45)));
+          ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+
+          meta.data.forEach((bar, i) => {
+            const raw = values[i];
+            if (raw == null || raw === 0) return;
+            const text = formatter(raw, dIdx, i);
+            if (!text) return;
+
+            const textW = ctx.measureText(text).width;
+            const spaceRight = chartArea.right - bar.x;
+
+            if (spaceRight >= textW + 10) {
+              ctx.textAlign = 'left';
+              ctx.fillStyle = '#334155';
+              ctx.fillText(text, bar.x + 6, bar.y);
+            } else if (bar.x - chartArea.left >= textW + 12) {
+              ctx.textAlign = 'right';
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(text, bar.x - 6, bar.y);
+            }
+          });
+        } else {
+          const slotW = (chartArea.width / n) / Math.max(1, datasetCount);
+          if (slotW < 14) continue;
+          const step = slotW < 26 ? 2 : 1;
+          const fontSize = Math.max(9, Math.min(11, Math.round(slotW * 0.36)));
+          ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+
+          meta.data.forEach((bar, i) => {
+            if (i % step !== 0) return;
+            const raw = values[i];
+            if (raw == null || raw === 0) return;
+            const text = formatter(raw, dIdx, i);
+            if (!text) return;
+
+            const labelY = Math.max(chartArea.top + fontSize + 2, bar.y - 4);
+            ctx.fillStyle = '#334155';
+            ctx.fillText(text, bar.x, labelY);
+          });
+        }
+      }
+
+      ctx.restore();
+    }
+  };
+
   function destroyAll() {
     Object.keys(instances).forEach(k => {
       if (instances[k]) {
@@ -34,6 +132,7 @@ window.ChartsManager = (function () {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     if (instances[canvasId]) instances[canvasId].destroy();
+    config.plugins = [...(config.plugins || []), responsiveDataLabelsPlugin];
     instances[canvasId] = new Chart(canvas.getContext('2d'), config);
   }
 
@@ -51,7 +150,7 @@ window.ChartsManager = (function () {
         data: {
           labels: byEmpresa.map(x => x.label),
           datasets: [{
-            label: 'Dias de Estoque (Custo)',
+            label: 'Dias de Estoque',
             data: byEmpresa.map(x => Number.isFinite(x.diasCobertura) ? Number(x.diasCobertura.toFixed(1)) : 0),
             backgroundColor: byEmpresa.map(x => {
               if (x.label.startsWith('C001')) return '#0ea5e9';
@@ -65,8 +164,12 @@ window.ChartsManager = (function () {
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { top: 22 } },
           plugins: {
             legend: { display: false },
+            responsiveDataLabels: {
+              formatter: v => `${Number(v).toFixed(1).replace('.', ',')}d`
+            },
             tooltip: {
               callbacks: {
                 label: ctx => `Cobertura: ${DE.formatDays(ctx.raw)}`
@@ -74,8 +177,15 @@ window.ChartsManager = (function () {
             }
           },
           scales: {
-            y: { beginAtZero: true, title: { display: true, text: 'Dias' } },
-            x: { ticks: { maxRotation: 35, minRotation: 20, font: { size: 11 } } }
+            y: {
+              beginAtZero: true,
+              grid: { display: false },
+              title: { display: true, text: 'Dias' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { maxRotation: 35, minRotation: 20, font: { size: 11 } }
+            }
           }
         }
       });
@@ -100,8 +210,12 @@ window.ChartsManager = (function () {
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { right: 56 } },
           plugins: {
             legend: { display: false },
+            responsiveDataLabels: {
+              formatter: v => DE.formatCurrency(v, true)
+            },
             tooltip: {
               callbacks: {
                 label: ctx => `Estoque: ${DE.formatCurrency(ctx.raw)}`
@@ -109,6 +223,9 @@ window.ChartsManager = (function () {
             }
           },
           scales: {
+            y: {
+              grid: { display: false }
+            },
             x: {
               beginAtZero: true,
               ticks: { callback: v => DE.formatCurrency(v, true) }
@@ -135,7 +252,8 @@ window.ChartsManager = (function () {
           maintainAspectRatio: false,
           cutout: '62%',
           plugins: {
-            legend: { position: 'right', labels: { boxWidth: 12, font: { size: 12 } } }
+            legend: { position: 'right', labels: { boxWidth: 12, font: { size: 12 } } },
+            responsiveDataLabels: {}
           }
         }
       });
@@ -160,8 +278,17 @@ window.ChartsManager = (function () {
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true } }
+          layout: { padding: { right: 52 } },
+          plugins: {
+            legend: { display: false },
+            responsiveDataLabels: {
+              formatter: v => DE.formatNumber(v, 0)
+            }
+          },
+          scales: {
+            y: { grid: { display: false } },
+            x: { beginAtZero: true }
+          }
         }
       });
     } else {
@@ -189,8 +316,21 @@ window.ChartsManager = (function () {
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { top: 22 } },
+          plugins: {
+            responsiveDataLabels: {
+              formatter: v => DE.formatCurrency(v, true)
+            }
+          },
           scales: {
-            y: { beginAtZero: true, ticks: { callback: v => DE.formatCurrency(v, true) } }
+            y: {
+              beginAtZero: true,
+              grid: { display: false },
+              ticks: { callback: v => DE.formatCurrency(v, true) }
+            },
+            x: {
+              grid: { display: false }
+            }
           }
         }
       });
@@ -216,8 +356,17 @@ window.ChartsManager = (function () {
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true } }
+          layout: { padding: { right: 48 } },
+          plugins: {
+            legend: { display: false },
+            responsiveDataLabels: {
+              formatter: v => `${Number(v).toFixed(1).replace('.', ',')}d`
+            }
+          },
+          scales: {
+            y: { grid: { display: false } },
+            x: { beginAtZero: true }
+          }
         }
       });
     }

@@ -153,11 +153,12 @@ window.DataEngine = (function () {
     let valorSaida = 0;
     let cmvSaida = 0;
     let qtdPend = 0;
-    let skusRuptura = 0;
-    let skusCritico = 0;
-    let skusIdeal = 0;
-    let skusExcesso = 0;
-    let skusSemGiro = 0;
+    const skusRupturaSet = new Set();
+    const skusCriticoSet = new Set();
+    const skusIdealSet = new Set();
+    const skusExcessoSet = new Set();
+    const skusSemGiroSet = new Set();
+    const distinctSkusSet = new Set();
     let somaDiasSemVenda = 0;
     let countDiasSemVenda = 0;
 
@@ -172,11 +173,14 @@ window.DataEngine = (function () {
       cmvSaida += r.cmvSaida;
       qtdPend += r.qtdPend;
 
-      if (r.status === 'RUPTURA') skusRuptura++;
-      else if (r.status === 'CRITICO') skusCritico++;
-      else if (r.status === 'IDEAL') skusIdeal++;
-      else if (r.status === 'EXCESSO') skusExcesso++;
-      else if (r.status === 'SEM_GIRO') skusSemGiro++;
+      const skuKey = r.codProd || `${r.produto}`;
+      if (skuKey) distinctSkusSet.add(skuKey);
+
+      if (r.status === 'RUPTURA' && skuKey) skusRupturaSet.add(skuKey);
+      else if (r.status === 'CRITICO' && skuKey) skusCriticoSet.add(skuKey);
+      else if (r.status === 'IDEAL' && skuKey) skusIdealSet.add(skuKey);
+      else if (r.status === 'EXCESSO' && skuKey) skusExcessoSet.add(skuKey);
+      else if (r.status === 'SEM_GIRO' && skuKey) skusSemGiroSet.add(skuKey);
 
       if (r.diasSemVenda > 0) {
         somaDiasSemVenda += r.diasSemVenda;
@@ -187,21 +191,16 @@ window.DataEngine = (function () {
     const vdmQtd = periodDays > 0 ? qtdSaida / periodDays : 0;
     const vdmCusto = periodDays > 0 ? cmvSaida / periodDays : 0;
 
-    // Cobertura ponderada por custo (consistente entre categorias com KG e UN)
+    // Dias de Estoque = Qtd Estoque / Venda por Dia (Qtd)
     let diasCobertura = 0;
-    if (vdmCusto > 0) {
-      diasCobertura = valorEstoqueCusto > 0 ? valorEstoqueCusto / vdmCusto : 0;
-    } else if (vdmQtd > 0) {
+    if (vdmQtd > 0) {
       diasCobertura = qtdEstoque > 0 ? qtdEstoque / vdmQtd : 0;
     } else {
-      diasCobertura = valorEstoqueCusto > 0 || qtdEstoque > 0 ? Infinity : 0;
+      diasCobertura = qtdEstoque > 0 ? Infinity : 0;
     }
 
     let diasCoberturaDisp = 0;
-    const valorDispCusto = rows.reduce((s, r) => s + r.valorEstoqueDispCusto, 0);
-    if (vdmCusto > 0) {
-      diasCoberturaDisp = valorDispCusto > 0 ? valorDispCusto / vdmCusto : 0;
-    } else if (vdmQtd > 0) {
+    if (vdmQtd > 0) {
       diasCoberturaDisp = qtdDisp > 0 ? qtdDisp / vdmQtd : 0;
     } else {
       diasCoberturaDisp = qtdDisp > 0 ? Infinity : 0;
@@ -209,6 +208,7 @@ window.DataEngine = (function () {
 
     return {
       count: rows.length,
+      distinctSkus: distinctSkusSet.size,
       qtdEstoque,
       qtdDisp,
       valorEstoqueCusto,
@@ -221,11 +221,11 @@ window.DataEngine = (function () {
       diasCobertura,
       diasCoberturaDisp,
       qtdPend,
-      skusRuptura,
-      skusCritico,
-      skusIdeal,
-      skusExcesso,
-      skusSemGiro,
+      skusRuptura: skusRupturaSet.size,
+      skusCritico: skusCriticoSet.size,
+      skusIdeal: skusIdealSet.size,
+      skusExcesso: skusExcessoSet.size,
+      skusSemGiro: skusSemGiroSet.size,
       mediaDiasSemVenda: countDiasSemVenda > 0 ? somaDiasSemVenda / countDiasSemVenda : 0
     };
   }

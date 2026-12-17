@@ -13,7 +13,7 @@ window.PivotTable = (function () {
   ];
 
   const PRESETS = {
-    gerencial: ['origem', 'divisao', 'categoria'],
+    gerencial: ['origem', 'categoria', 'produtoLabel'],
     comprador: ['categoria', 'grupo', 'subgrupo', 'produtoLabel'],
     analitico: ['empresa', 'categoria', 'produtoLabel'],
     direto: ['produtoLabel']
@@ -154,7 +154,7 @@ window.PivotTable = (function () {
     html += `
           </div>
           <div class="pivot-presets">
-            <button class="preset-btn" data-preset="gerencial">Origem › Divisão › Cat.</button>
+            <button class="preset-btn" data-preset="gerencial">Loja/CD › Cat. › Prod.</button>
             <button class="preset-btn" data-preset="comprador">Cat. › Grupo › Sub. › Prod.</button>
             <button class="preset-btn" data-preset="analitico">Empresa › Cat. › Prod.</button>
             <button class="preset-btn" data-preset="direto">Produto Direto</button>

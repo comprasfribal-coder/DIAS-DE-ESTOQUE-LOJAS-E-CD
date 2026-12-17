@@ -23,7 +23,7 @@
       title: 'Visão Gerencial',
       badge: 'Resumo Executivo · Lojas & CDBR',
       chart1Title: 'Dias de Estoque por Loja e CDBR',
-      chart1Sub: 'Cobertura ponderada por custo (azul = lojas, ciano = CDBR, amarelo = >30d, vermelho = ≤7d)',
+      chart1Sub: 'Cobertura: Qtd Estoque / Venda por Dia (azul = lojas, ciano = CDBR, amarelo = >30d, vermelho = ≤7d)',
       chart2Title: 'Top 8 Categorias por Valor em Estoque (Custo)',
       chart2Sub: 'Capital imobilizado em estoque nas categorias filtradas'
     },
@@ -212,7 +212,7 @@
         {
           label: 'SKUs em Ruptura (≤0)',
           value: DE.formatNumber(total.skusRuptura),
-          sub: `${((total.skusRuptura / Math.max(1, total.count)) * 100).toFixed(1)}% dos itens filtrados`,
+          sub: `${((total.skusRuptura / Math.max(1, total.distinctSkus)) * 100).toFixed(1)}% dos SKUs filtrados`,
           tone: 'kpi-red'
         },
         {
